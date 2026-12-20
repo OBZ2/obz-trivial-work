@@ -23,13 +23,14 @@ em{font-style:normal;font-weight:400;font-size:14px;color:var(--soft);white-spac
 
 [hidden]{display:none!important}
 button,input,select{font:inherit;color:inherit}
-input[type=search],input[type=password],select{width:100%;min-height:44px;padding:8px 10px;background:var(--bg);border:1px solid var(--soft);border-radius:4px}
+input[type=search],input[type=email],input[type=password],select{width:100%;min-height:44px;padding:8px 10px;background:var(--bg);border:1px solid var(--soft);border-radius:4px}
 button{min-height:44px;padding:8px 16px;border:1px solid var(--teal);border-radius:4px;background:none;color:var(--teal);cursor:pointer}
 button.go{background:#0b5d63;color:#fff;border-color:#0b5d63}
 :focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 label{font-size:14px;color:var(--soft)}
 #login{max-width:420px;margin:0 auto;padding:clamp(48px,12vh,120px) 16px}
-#login h1{color:var(--teal)}#login form{display:grid;gap:12px;margin-top:24px}#login input{color:var(--ink);font-size:16px}
+#login h1{color:var(--teal)}#login form{display:grid;gap:14px;margin-top:24px}#login form h2,#login form p{margin:0}#login input{color:var(--ink);font-size:16px;margin-top:4px}
+.alt{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:16px}.alt button{border:0;padding:8px 0;text-decoration:underline}
 .err{color:light-dark(#a3211b,#ff9d95);margin:0}
 .who{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:20px}.who button{color:#fff;border-color:#fff}.top .who p{flex:1 1 260px}
 #filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;align-items:end;padding-block:24px 12px}
@@ -45,8 +46,13 @@ td input{width:20px;height:20px;accent-color:#0b5d63;margin:0}
 #note{position:fixed;left:16px;right:16px;bottom:16px;max-width:480px;margin:auto;padding:12px 16px;background:#a3211b;color:#fff;border-radius:4px}
 @media(max-width:640px){thead{display:none}tr{display:block;padding:12px 0;border-top:1px solid var(--rule)}td{display:block;border:0;padding:2px 0}td+td{font-weight:400}td:first-child{font-weight:600}td:nth-child(2)::before{content:"Suggested: ";color:var(--soft)}}
 </style></head><body>
-<div id="login"><h1>OBZ trivial work</h1><form id="f"><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required autofocus>
-<button class="go">Open</button><p class="err" id="err" role="alert"></p></form></div>
+<div id="login"><h1>OBZ trivial work</h1>
+<form id="f"><h2 id="ft">Sign in</h2><p id="fp" hidden></p>
+<div id="re"><label for="em">Email</label><input id="em" type="email" autocomplete="username" required></div>
+<div id="rp"><label for="pw" id="pl">Password</label><input id="pw" type="password" autocomplete="current-password" required></div>
+<div id="rc" hidden><label for="pc">Repeat password</label><input id="pc" type="password" autocomplete="new-password"></div>
+<button class="go" id="go">Sign in</button><p class="err" id="err" role="alert"></p><p id="ok" role="status"></p></form>
+<div class="alt"><button type="button" data-go="in">Sign in</button><button type="button" data-go="up">Create account</button><button type="button" data-go="forgot">Forgot password</button><button type="button" id="again" hidden>Send the email again</button></div></div>
 <div id="app" hidden>
 <div class="top"><div><h1>OBZ trivial work</h1><p>For each module, tick whether you think a handover is needed.</p>
 <div class="who"><p>Signed in as <strong id="me"></strong>. Your answers, and when you open or close this page or a project, are recorded.</p><button id="out" type="button">Sign out</button></div></div></div>
@@ -61,30 +67,42 @@ td input{width:20px;height:20px;accent-color:#0b5d63;margin:0}
 <div class="bar"><p id="count" aria-live="polite"></p><button type="button" id="clear">Clear filters</button><button type="button" id="openall">Open all</button><button type="button" id="closeall">Close all</button></div>
 <div id="list"></div></main></div>
 <p id="note" role="alert" hidden></p>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
 <script>{
 const URL_='https://oxfzuonhkufpgvgqvjhk.supabase.co',KEY='sb_publishable_Di5DUQeV3my_v6oKzk9r0Q_pCkxLyQs';
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const store={get:()=>{try{return sessionStorage.getItem('handover')}catch{return null}},set:v=>{try{v?sessionStorage.setItem('handover',v):sessionStorage.removeItem('handover')}catch{}}};
-let token=store.get(),mods=[],timer;
-async function rpc(fn,body,keepalive=false){
-  const r=await fetch(URL_+'/rest/v1/rpc/handover_'+fn,{method:'POST',keepalive,headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify(body)});
+const back=location.origin+location.pathname,hash=new URLSearchParams(location.hash.slice(1)),arrived=hash.get('type'),linkError=hash.get('error_description');
+const sb=supabase.createClient(URL_,KEY,{auth:{storageKey:'obz-handover'}});
+let token=null,mods=[],timer,mode='in',lastEmail='',resend='signup';
+sb.auth.onAuthStateChange((e,x)=>{token=x?.access_token||null;if(e==='SIGNED_OUT'&&!$('app').hidden)signedOut('You have been signed out.')});
+async function rpc(fn,body={},keepalive=false){
+  if(!keepalive){const {data}=await sb.auth.getSession();token=data.session?.access_token||null}
+  const r=await fetch(URL_+'/rest/v1/rpc/handover_'+fn,{method:'POST',keepalive,headers:{'Content-Type':'application/json',apikey:KEY,...(token&&{Authorization:'Bearer '+token})},body:JSON.stringify(body)});
   const t=await r.text(),d=t?JSON.parse(t):null;
-  if(!r.ok){const e=new Error(d?.message||'Request failed');e.expired=d?.code==='28000';throw e}
+  if(!r.ok){const e=new Error(d?.message||'Request failed');e.denied=r.status===401||r.status===403;throw e}
   return d}
 function note(t){$('note').textContent=t;$('note').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('note').hidden=true,6000)}
-function failed(e,t){if(e.expired){signedOut();$('err').textContent='Your session ended. Enter the password again.'}else note(t)}
-const log=(kind,project=null,keep=false)=>rpc('event',{p_token:token,p_kind:kind,p_project:project},keep).catch(e=>{if(!keep)failed(e,'Activity could not be recorded. Check your connection.')});
-function signedOut(){token=null;store.set(null);mods=[];$('list').replaceChildren();$('app').hidden=true;$('login').hidden=false;$('pw').focus()}
+function failed(e,t){if(e.denied)signedOut('Your session ended. Sign in again.');else note(t)}
+const log=(kind,project=null,keep=false)=>rpc('log',{p_kind:kind,p_project:project},keep).catch(e=>{if(!keep)failed(e,'Activity could not be recorded. Check your connection.')});
+const V={in:['Sign in','','Sign in',1,1,0],up:['Create account','Choose a password of at least 10 characters. We then email you a link to confirm your address.','Create account',1,1,1],
+  forgot:['Reset password','We email you a link to choose a new password.','Send link',1,0,0],new:['Choose a new password','At least 10 characters.','Save password',0,1,1]};
+function view(m,err='',ok=''){
+  mode=m;const [t,p,b,e,w,c]=V[m];$('ft').textContent=t;$('fp').textContent=p;$('fp').hidden=!p;$('go').textContent=b;
+  for(const [row,inp,on] of [['re','em',e],['rp','pw',w],['rc','pc',c]]){$(row).hidden=!on;$(inp).required=!!on}
+  $('pw').value=$('pc').value='';$('pw').autocomplete=c?'new-password':'current-password';$('pw').minLength=c?10:0;
+  for(const x of document.querySelectorAll('[data-go]'))x.hidden=x.dataset.go===m||m==='new';
+  $('again').hidden=true;$('err').textContent=err;$('ok').textContent=ok;$('app').hidden=true;$('login').hidden=false}
+function signedOut(msg=''){mods=[];$('list').replaceChildren();view('in',msg)}
 const F=['project','current_owner','new_owner'];
 async function start(){
-  const d=await rpc('load',{p_token:token});mods=d.modules;$('me').textContent=d.person;
+  const d=await rpc('load');mods=d.modules;$('me').textContent=d.person;
   for(const k of F)$(k).innerHTML='<option value="">All</option>'+[...new Set(mods.map(m=>m[k]))].sort().map(v=>`<option>${esc(v)}</option>`).join('');
   $('filters').reset();
   const by=Map.groupBy?Map.groupBy(mods,m=>m.project):mods.reduce((a,m)=>a.set(m.project,[...(a.get(m.project)||[]),m]),new Map());
   $('list').innerHTML=[...by].map(([p,ms])=>`<details data-p="${esc(p)}"><summary><h2>${esc(p)}</h2><span>Current owner <strong>${esc(ms[0].current_owner)}</strong></span><span class="n"></span></summary>
 <table><thead><tr><th scope="col">Module</th><th scope="col">Suggested new owner</th><th scope="col">Handover</th></tr></thead><tbody>${ms.map(m=>`<tr data-id="${m.id}"><td>${esc(m.module)}</td><td>${esc(m.new_owner)}${m.to_confirm?' <em>to confirm</em>':''}</td><td><label><input type="checkbox" id="y${m.id}" data-v="true" aria-label="${esc(m.module)}: handover needed"${m.needed===true?' checked':''}>Needed</label><label><input type="checkbox" id="n${m.id}" data-v="false" aria-label="${esc(m.module)}: handover not needed"${m.needed===false?' checked':''}>Not needed</label></td></tr>`).join('')}</tbody></table></details>`).join('');
   for(const d of document.querySelectorAll('details'))d.addEventListener('toggle',()=>{if(token&&d.isConnected)log(d.open?'project_open':'project_close',d.dataset.p)});
-  $('login').hidden=true;$('app').hidden=false;show();log('page_open')}
+  $('login').hidden=true;$('app').hidden=false;show();await log('page_open')}
 function show(){
   const q=$('q').value.trim().toLowerCase(),c=$('conf').value,a=$('ans').value,seen={};let n=0;
   for(const m of mods){
@@ -92,11 +110,36 @@ function show(){
     document.querySelector(`tr[data-id="${m.id}"]`).hidden=!ok;if(ok){n++;seen[m.project]=1}}
   for(const d of document.querySelectorAll('details')){d.hidden=!seen[d.dataset.p];const ms=mods.filter(m=>m.project===d.dataset.p);d.querySelector('.n').textContent=ms.filter(m=>m.needed!==null).length+' of '+ms.length+' answered'}
   $('count').textContent=n?`${n} of ${mods.length} modules shown, ${mods.filter(m=>m.needed!==null).length} answered`:'No modules match these filters.'}
-$('f').addEventListener('submit',async e=>{e.preventDefault();$('err').textContent='';const b=e.submitter||$('f').querySelector('button');b.disabled=true;
-  try{const d=await rpc('login',{p_password:$('pw').value});
-    if(d.error)$('err').textContent=d.error==='locked'?'Too many wrong tries. Wait 10 minutes.':'Wrong password.';
-    else{token=d.token;store.set(token);$('pw').value='';await start()}}
-  catch{$('err').textContent='Could not connect. Try again.'}b.disabled=false});
+async function enter(...kinds){
+  try{await start();for(const k of kinds)await log(k)}
+  catch(e){if(e.denied){await sb.auth.signOut({scope:'local'});view('in','This account has no access to this page.')}else view('in','Could not connect. Reload to try again.')}}
+const say=e=>({invalid_credentials:'Wrong email or password.',email_not_confirmed:'Confirm your email first. Open the link we sent you.',over_email_send_rate_limit:'Too many emails sent. Try again in an hour.',email_address_not_authorized:'The confirmation email cannot be sent yet. Tell Omar that the email sender is not set up.',weak_password:'Choose a stronger password.',same_password:'Choose a password you have not used here before.'})[e.code]||(e.status?e.message:'Could not connect. Try again.');
+async function submit(){
+  const email=$('em').value.trim().toLowerCase(),password=$('pw').value;lastEmail=email;
+  if((mode==='up'||mode==='new')&&password!==$('pc').value){$('err').textContent='The two passwords do not match.';return}
+  if(mode==='in'){
+    const {error}=await sb.auth.signInWithPassword({email,password});
+    if(error){$('err').textContent=say(error);if(error.code==='email_not_confirmed'){resend='signup';$('again').hidden=false}return}
+    return enter('login')}
+  if(mode==='new'){
+    const {error}=await sb.auth.updateUser({password});if(error){$('err').textContent=say(error);return}
+    return enter('password_changed')}
+  if(!await rpc('can_sign_up',{p_email:email})){$('err').textContent='This email is not on the list for this page.';return}
+  if(mode==='up'){
+    const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:back}});
+    if(error){$('err').textContent=say(error);return}
+    if(data.user&&!data.user.identities?.length)return view('in','You already have an account. Sign in, or reset your password.');
+    if(data.session)return enter('login');
+    resend='signup';view('in','',`Check ${email} and open the link to confirm your address.`);$('again').hidden=false;return}
+  const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:back});
+  if(error){$('err').textContent=say(error);return}
+  view('in','',`If ${email} has an account, a reset link is on its way.`)}
+$('f').addEventListener('submit',async e=>{e.preventDefault();$('err').textContent=$('ok').textContent='';$('go').disabled=true;
+  try{await submit()}catch{$('err').textContent='Could not connect. Try again.'}$('go').disabled=false});
+for(const x of document.querySelectorAll('[data-go]'))x.onclick=()=>view(x.dataset.go);
+$('again').onclick=async()=>{$('again').disabled=true;$('err').textContent=$('ok').textContent='';
+  const {error}=await sb.auth.resend({type:resend,email:lastEmail,options:{emailRedirectTo:back}});
+  $(error?'err':'ok').textContent=error?say(error):'Sent again to '+lastEmail+'.';$('again').disabled=false};
 $('filters').addEventListener('submit',e=>e.preventDefault());$('filters').addEventListener('input',show);
 $('clear').onclick=()=>{$('filters').reset();show()};
 const all=o=>{for(const d of document.querySelectorAll('details:not([hidden])'))d.open=o};
@@ -105,10 +148,17 @@ $('list').addEventListener('change',async e=>{
   const tr=e.target.closest('tr'),m=mods.find(m=>m.id===+tr.dataset.id),was=m.needed,boxes=tr.querySelectorAll('input');
   const set=v=>{m.needed=v;for(const b of boxes)b.checked=String(v)===b.dataset.v};
   set(e.target.checked?e.target.dataset.v==='true':null);for(const b of boxes)b.disabled=true;
-  try{await rpc('answer',{p_token:token,p_module:m.id,p_needed:m.needed})}catch(x){set(was);failed(x,'Not saved. Try that tick again.')}
+  try{await rpc('answer',{p_module:m.id,p_needed:m.needed})}catch(x){set(was);failed(x,'Not saved. Try that tick again.')}
   for(const b of boxes)b.disabled=false;if(token)show()});
-$('out').onclick=async()=>{await log('logout');signedOut()};
+$('out').onclick=async()=>{await log('logout');signedOut();await sb.auth.signOut({scope:'local'})};
 addEventListener('pagehide',()=>{if(token&&!$('app').hidden)log('page_close',null,true)});
 addEventListener('pageshow',e=>{if(e.persisted&&token)log('page_open')});
-if(token)start().catch(e=>{if(e.expired)signedOut();else $('err').textContent='Could not connect. Reload to try again.'});
+view('in');
+(async()=>{
+  const {data}=await sb.auth.getSession();
+  if(location.hash)history.replaceState(null,'',back);
+  if(linkError)return view('in',linkError+'. Sign in or ask for a new link.');
+  if(!data.session)return;
+  if(arrived==='recovery')return view('new');
+  await enter(...(arrived==='signup'?['email_confirmed']:[]))})();
 }</script></body></html>
