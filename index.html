@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>OBZ trivial work</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Libre+Caslon+Text&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#e9eeee);--soft:light-dark(#566066,#a3b0b2);--rule:light-dark(#d5dadb,#2b383b);--teal:light-dark(#0b5d63,#7fd0d4)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+.top{background:#0b5d63;color:#fff;padding:clamp(36px,6vw,72px) max(5vw,16px)}
+.top div,main{max-width:1040px;margin:auto}
+h1{font:400 clamp(34px,6vw,52px)/1.05 "Libre Caslon Text",Georgia,serif;margin:0 0 12px}
+.top p{margin:0;max-width:60ch}
+main{padding:0 max(5vw,16px) 56px}
+@media(min-width:1150px){main{padding-inline:0}}
+details{border-bottom:1px solid var(--rule)}
+h2{font:400 24px/1.2 "Libre Caslon Text",Georgia,serif;margin:0 0 12px}
+header p{margin:0;color:var(--soft);font-size:14px}header strong{display:block;color:var(--teal);font-size:17px}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th{font-size:14px;font-weight:400;color:var(--soft);text-align:left;padding:0 12px 8px 0}
+td{padding:10px 12px 10px 0;border-top:1px solid var(--rule);vertical-align:top}td+td{font-weight:600}
+em{font-style:normal;font-weight:400;font-size:14px;color:var(--soft);white-space:nowrap}
+
+
+[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit}
+input[type=search],input[type=password],select{width:100%;min-height:44px;padding:8px 10px;background:var(--bg);border:1px solid var(--soft);border-radius:4px}
+button{min-height:44px;padding:8px 16px;border:1px solid var(--teal);border-radius:4px;background:none;color:var(--teal);cursor:pointer}
+button.go{background:#0b5d63;color:#fff;border-color:#0b5d63}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+label{font-size:14px;color:var(--soft)}
+#login{max-width:420px;margin:0 auto;padding:clamp(48px,12vh,120px) 16px}
+#login h1{color:var(--teal)}#login form{display:grid;gap:12px;margin-top:24px}#login input{color:var(--ink);font-size:16px}
+.err{color:light-dark(#a3211b,#ff9d95);margin:0}
+.who{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:20px}.who button{color:#fff;border-color:#fff}.top .who p{flex:1 1 260px}
+#filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;align-items:end;padding-block:24px 12px}
+#filters label{display:grid;gap:4px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding-bottom:16px;border-bottom:1px solid var(--rule)}.bar p{margin:0;flex:1 1 200px}
+summary{cursor:pointer;padding:20px 0;display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"+";color:var(--teal);font-size:22px;width:14px}details[open]>summary::before{content:"\2212"}
+summary h2{margin:0;flex:1 1 240px}summary span{color:var(--soft);font-size:14px}summary strong{color:var(--teal);font-size:16px}
+details table{margin-bottom:28px}
+td label{display:inline-flex;align-items:center;gap:8px;min-height:32px;margin-right:18px;color:var(--ink);font-weight:400;font-size:15px;cursor:pointer}
+td input{width:20px;height:20px;accent-color:#0b5d63;margin:0}
+#note{position:fixed;left:16px;right:16px;bottom:16px;max-width:480px;margin:auto;padding:12px 16px;background:#a3211b;color:#fff;border-radius:4px}
+@media(max-width:640px){thead{display:none}tr{display:block;padding:12px 0;border-top:1px solid var(--rule)}td{display:block;border:0;padding:2px 0}td+td{font-weight:400}td:first-child{font-weight:600}td:nth-child(2)::before{content:"Suggested: ";color:var(--soft)}}
+</style></head><body>
+<div id="login"><h1>OBZ trivial work</h1><form id="f"><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required autofocus>
+<button class="go">Open</button><p class="err" id="err" role="alert"></p></form></div>
+<div id="app" hidden>
+<div class="top"><div><h1>OBZ trivial work</h1><p>For each module, tick whether you think a handover is needed.</p>
+<div class="who"><p>Signed in as <strong id="me"></strong>. Your answers, and when you open or close this page or a project, are recorded.</p><button id="out" type="button">Sign out</button></div></div></div>
+<main><form id="filters">
+<label>Search<input type="search" id="q" placeholder="Module, project or person"></label>
+<label>Project<select id="project"></select></label>
+<label>Current owner<select id="current_owner"></select></label>
+<label>Suggested new owner<select id="new_owner"></select></label>
+<label>Suggestion<select id="conf"><option value="">All</option><option value="1">To confirm</option><option value="0">Firm</option></select></label>
+<label>Your answer<select id="ans"><option value="">All</option><option value="true">Handover needed</option><option value="false">Not needed</option><option value="null">No answer yet</option></select></label>
+</form>
+<div class="bar"><p id="count" aria-live="polite"></p><button type="button" id="clear">Clear filters</button><button type="button" id="openall">Open all</button><button type="button" id="closeall">Close all</button></div>
+<div id="list"></div></main></div>
+<p id="note" role="alert" hidden></p>
+<script>{
+const URL_='https://oxfzuonhkufpgvgqvjhk.supabase.co',KEY='sb_publishable_Di5DUQeV3my_v6oKzk9r0Q_pCkxLyQs';
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const store={get:()=>{try{return sessionStorage.getItem('handover')}catch{return null}},set:v=>{try{v?sessionStorage.setItem('handover',v):sessionStorage.removeItem('handover')}catch{}}};
+let token=store.get(),mods=[],timer;
+async function rpc(fn,body,keepalive=false){
+  const r=await fetch(URL_+'/rest/v1/rpc/handover_'+fn,{method:'POST',keepalive,headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify(body)});
+  const t=await r.text(),d=t?JSON.parse(t):null;
+  if(!r.ok){const e=new Error(d?.message||'Request failed');e.expired=d?.code==='28000';throw e}
+  return d}
+function note(t){$('note').textContent=t;$('note').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('note').hidden=true,6000)}
+function failed(e,t){if(e.expired){signedOut();$('err').textContent='Your session ended. Enter the password again.'}else note(t)}
+const log=(kind,project=null,keep=false)=>rpc('event',{p_token:token,p_kind:kind,p_project:project},keep).catch(e=>{if(!keep)failed(e,'Activity could not be recorded. Check your connection.')});
+function signedOut(){token=null;store.set(null);mods=[];$('list').replaceChildren();$('app').hidden=true;$('login').hidden=false;$('pw').focus()}
+const F=['project','current_owner','new_owner'];
+async function start(){
+  const d=await rpc('load',{p_token:token});mods=d.modules;$('me').textContent=d.person;
+  for(const k of F)$(k).innerHTML='<option value="">All</option>'+[...new Set(mods.map(m=>m[k]))].sort().map(v=>`<option>${esc(v)}</option>`).join('');
+  $('filters').reset();
+  const by=Map.groupBy?Map.groupBy(mods,m=>m.project):mods.reduce((a,m)=>a.set(m.project,[...(a.get(m.project)||[]),m]),new Map());
+  $('list').innerHTML=[...by].map(([p,ms])=>`<details data-p="${esc(p)}"><summary><h2>${esc(p)}</h2><span>Current owner <strong>${esc(ms[0].current_owner)}</strong></span><span class="n"></span></summary>
+<table><thead><tr><th scope="col">Module</th><th scope="col">Suggested new owner</th><th scope="col">Handover</th></tr></thead><tbody>${ms.map(m=>`<tr data-id="${m.id}"><td>${esc(m.module)}</td><td>${esc(m.new_owner)}${m.to_confirm?' <em>to confirm</em>':''}</td><td><label><input type="checkbox" id="y${m.id}" data-v="true" aria-label="${esc(m.module)}: handover needed"${m.needed===true?' checked':''}>Needed</label><label><input type="checkbox" id="n${m.id}" data-v="false" aria-label="${esc(m.module)}: handover not needed"${m.needed===false?' checked':''}>Not needed</label></td></tr>`).join('')}</tbody></table></details>`).join('');
+  for(const d of document.querySelectorAll('details'))d.addEventListener('toggle',()=>{if(token&&d.isConnected)log(d.open?'project_open':'project_close',d.dataset.p)});
+  $('login').hidden=true;$('app').hidden=false;show();log('page_open')}
+function show(){
+  const q=$('q').value.trim().toLowerCase(),c=$('conf').value,a=$('ans').value,seen={};let n=0;
+  for(const m of mods){
+    const ok=F.every(k=>!$(k).value||m[k]===$(k).value)&&(!c||m.to_confirm===(c==='1'))&&(!a||String(m.needed)===a)&&(!q||[m.project,m.module,m.current_owner,m.new_owner].join(' ').toLowerCase().includes(q));
+    document.querySelector(`tr[data-id="${m.id}"]`).hidden=!ok;if(ok){n++;seen[m.project]=1}}
+  for(const d of document.querySelectorAll('details')){d.hidden=!seen[d.dataset.p];const ms=mods.filter(m=>m.project===d.dataset.p);d.querySelector('.n').textContent=ms.filter(m=>m.needed!==null).length+' of '+ms.length+' answered'}
+  $('count').textContent=n?`${n} of ${mods.length} modules shown, ${mods.filter(m=>m.needed!==null).length} answered`:'No modules match these filters.'}
+$('f').addEventListener('submit',async e=>{e.preventDefault();$('err').textContent='';const b=e.submitter||$('f').querySelector('button');b.disabled=true;
+  try{const d=await rpc('login',{p_password:$('pw').value});
+    if(d.error)$('err').textContent=d.error==='locked'?'Too many wrong tries. Wait 10 minutes.':'Wrong password.';
+    else{token=d.token;store.set(token);$('pw').value='';await start()}}
+  catch{$('err').textContent='Could not connect. Try again.'}b.disabled=false});
+$('filters').addEventListener('submit',e=>e.preventDefault());$('filters').addEventListener('input',show);
+$('clear').onclick=()=>{$('filters').reset();show()};
+const all=o=>{for(const d of document.querySelectorAll('details:not([hidden])'))d.open=o};
+$('openall').onclick=()=>all(true);$('closeall').onclick=()=>all(false);
+$('list').addEventListener('change',async e=>{
+  const tr=e.target.closest('tr'),m=mods.find(m=>m.id===+tr.dataset.id),was=m.needed,boxes=tr.querySelectorAll('input');
+  const set=v=>{m.needed=v;for(const b of boxes)b.checked=String(v)===b.dataset.v};
+  set(e.target.checked?e.target.dataset.v==='true':null);for(const b of boxes)b.disabled=true;
+  try{await rpc('answer',{p_token:token,p_module:m.id,p_needed:m.needed})}catch(x){set(was);failed(x,'Not saved. Try that tick again.')}
+  for(const b of boxes)b.disabled=false;if(token)show()});
+$('out').onclick=async()=>{await log('logout');signedOut()};
+addEventListener('pagehide',()=>{if(token&&!$('app').hidden)log('page_close',null,true)});
+addEventListener('pageshow',e=>{if(e.persisted&&token)log('page_open')});
+if(token)start().catch(e=>{if(e.expired)signedOut();else $('err').textContent='Could not connect. Reload to try again.'});
+}</script></body></html>
